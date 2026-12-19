@@ -3,10 +3,6 @@ import numpy as np
 import pandas as pd
 
 
-# --------------------------------------------------
-# REQUIRED DATA STRUCTURES
-# --------------------------------------------------
-
 SALES_REQUIRED_COLUMNS = [
     "Product variant SKU",
     "Product variant title",
@@ -29,10 +25,6 @@ COUNT_COLUMNS = [
     "Inventory units sold",
 ]
 
-
-# --------------------------------------------------
-# VALIDATION HELPERS
-# --------------------------------------------------
 
 def add_issue(report, severity, message):
     """Add a validation issue to the report."""
@@ -166,11 +158,7 @@ def validate_sku_week_duplicates(df, report):
                 f"involving {duplicate_rows} rows."
             )
         )
-
-
-# --------------------------------------------------
-# MAIN VALIDATION FUNCTION
-# --------------------------------------------------
+        
 
 def validate_dataset(df, dataset_name):
     """Validate one sales or inventory DataFrame."""
@@ -291,11 +279,7 @@ def validate_dataset(df, dataset_name):
     report["valid"] = len(report["errors"]) == 0
 
     return report
-
-
-# --------------------------------------------------
-# VALIDATE BOTH DATASETS
-# --------------------------------------------------
+    
 
 def validate_datasets(sales_df, inventory_df):
     """Validate both source datasets."""
