@@ -1,7 +1,10 @@
+
 from pathlib import Path
 
 import pandas as pd
 
+from src.database.connection import SessionLocal
+from src.database.models import Product, WeeklySales, WeeklyInventory
 
 # --------------------------------------------------
 # FILE PATH
@@ -172,24 +175,138 @@ def prepare_weekly_inventory(df):
 
 
 # --------------------------------------------------
+# INSERT DATA INTO DATABASE
+# --------------------------------------------------
+
+def insert_data(products, sales, inventory):
+
+    db = SessionLocal()
+
+    try:
+
+        # ------------------------------------------
+        # INSERT PRODUCTS
+        # ------------------------------------------
+
+        product_records = [
+            Product(
+                sku=row["sku"],
+                title=row["title"]
+            )
+            for _, row in products.iterrows()
+        ]
+
+        db.add_all(product_records)
+        db.flush()
+
+        # Create SKU-to-ID lookup.
+        product_lookup = {
+            product.sku: product.id
+            for product in product_records
+        }
+
+        print("Products inserted:", len(product_records))
+
+        # ------------------------------------------
+        # INSERT WEEKLY SALES
+        # ------------------------------------------
+
+        sales_records = [
+            WeeklySales(
+                product_id=product_lookup[row["sku"]],
+                week=row["week"],
+                net_items_sold=(
+                    None
+                    if pd.isna(row["net_items_sold"])
+                    else row["net_items_sold"]
+                )
+            )
+            for _, row in sales.iterrows()
+        ]
+
+        db.add_all(sales_records)
+
+        print("Weekly sales inserted:", len(sales_records))
+
+        # ------------------------------------------
+        # INSERT WEEKLY INVENTORY
+        # ------------------------------------------
+
+        inventory_records = [
+            WeeklyInventory(
+                product_id=product_lookup[row["sku"]],
+                week=row["week"],
+                ending_inventory_units=(
+                    None
+                    if pd.isna(row["ending_inventory_units"])
+                    else row["ending_inventory_units"]
+                ),
+                inventory_units_sold=(
+                    None
+                    if pd.isna(row["inventory_units_sold"])
+                    else row["inventory_units_sold"]
+                ),
+                days_out_of_stock=(
+                    None
+                    if pd.isna(row["days_out_of_stock"])
+                    else row["days_out_of_stock"]
+                )
+            )
+            for _, row in inventory.iterrows()
+        ]
+
+        db.add_all(inventory_records)
+
+        print("Weekly inventory inserted:", len(inventory_records))
+
+        # ------------------------------------------
+        # COMMIT TRANSACTION
+        # ------------------------------------------
+
+        db.commit()
+
+        print("\nDatabase transaction committed successfully.")
+
+    except Exception as e:
+
+        db.rollback()
+
+        print("\nDatabase insertion failed.")
+        print("Transaction rolled back.")
+        print("Error:", e)
+
+        raise
+
+    finally:
+
+        db.close()
+
+# --------------------------------------------------
 # MAIN TEST
 # --------------------------------------------------
 
+
 if __name__ == "__main__":
 
+    # Load integrated dataset.
     df = load_integrated_data()
 
+    # Prepare all three datasets.
     products = prepare_products(df)
-    print("\n===== PRODUCT DATA =====")
-    print("Unique products:", len(products))
-    print(products.head(10).to_string(index=False))
-
     sales = prepare_weekly_sales(df)
-    print("\n===== WEEKLY SALES =====")
-    print("Weekly sales records:", len(sales))
-    print(sales.head(10).to_string(index=False))
-
     inventory = prepare_weekly_inventory(df)
-    print("\n===== WEEKLY INVENTORY =====")
+
+    # Display preparation summary.
+    print("\n===== PREPARATION SUMMARY =====")
+    print("Unique products:", len(products))
+    print("Weekly sales records:", len(sales))
     print("Weekly inventory records:", len(inventory))
-    print(inventory.head(10).to_string(index=False))
+
+    # Insert records into SQLite.
+    print("\n===== DATABASE INSERTION =====")
+
+    insert_data(
+        products,
+        sales,
+        inventory
+    )
