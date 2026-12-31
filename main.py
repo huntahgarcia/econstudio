@@ -1,4 +1,3 @@
-
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
@@ -57,3 +56,29 @@ def calculate_economics(
     inputs: ProductEconomicsInput,
 ):
     return calculate_product_economics(inputs)
+
+
+@app.get("/api/products")
+def get_products():
+
+    db = SessionLocal()
+
+    try:
+        products = (
+            db.query(Product)
+            .order_by(Product.sku)
+            .all()
+        )
+
+        return [
+            {
+                "id": product.id,
+                "sku": product.sku,
+                "title": product.title,
+            }
+            for product in products
+        ]
+
+    finally:
+        db.close()
+
